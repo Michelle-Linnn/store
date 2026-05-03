@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>每日工作汇报</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ─── Variables ─────────────────────────────────────────── */
+:root {
+  --bg:       #0d0f14;
+  --bg2:      #13161d;
+  --bg3:      #1a1e28;
+  --border:   #252a38;
+  --accent:   #f0c040;
+  --accent2:  #e07b39;
+  --accent3:  #5bc4a0;
+  --text:     #e8eaf0;
+  --muted:    #6b7280;
+  --radius:   12px;
+  --font:     'DM Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono:     'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* ─── Reset ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.6;
+}
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; border: none; outline: none; font-family: var(--font); }
+input, textarea, select {
+  font-family: var(--font);
+  outline: none;
+  border: none;
+  background: none;
+}
+
+/* ─── Layout ─────────────────────────────────────────────── */
+.app { display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar {
+  width: 220px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+}
+.sidebar-logo {
+  padding: 28px 20px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-logo h1 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+}
+.sidebar-logo p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.sidebar-nav { flex: 1; padding: 12px 0; }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: var(--muted);
+  transition: all .2s;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+.nav-item:hover { color: var(--text); background: var(--bg3); }
+.nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg3); }
+.nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Main */
+.main {
+  margin-left: 220px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.topbar {
+  padding: 20px 32px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg2);
+  position: sticky; top: 0; z-index: 50;
+}
+.topbar-title { font-size: 17px; font-weight: 600; }
+.topbar-date { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+.content { padding: 32px; flex: 1; }
+
+/* ─── Pages ──────────────────────────────────────────────── */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ─── Cards ──────────────────────────────────────────────── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+.card-title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+/* ─── Stat Tiles ─────────────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stat-tile {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.stat-tile::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+.stat-tile.yellow::before { background: var(--accent); }
+.stat-tile.orange::before { background: var(--accent2); }
+.stat-tile.green::before  { background: var(--accent3); }
+.stat-tile.blue::before   { background: #5b8fc4; }
+
+.stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.stat-value { font-size: 28px; font-weight: 700; margin: 6px 0 2px; font-family: var(--mono); }
+.stat-sub   { font-size: 11px; color: var(--muted); }
+.stat-tile.yellow .stat-value { color: var(--accent); }
+.stat-tile.orange .stat-value { color: var(--accent2); }
+.stat-tile.green  .stat-value { color: var(--accent3); }
+.stat-tile.blue   .stat-value { color: #5b8fc4; }
+
+/* ─── Grid Layouts ───────────────────────────────────────── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+.grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px; }
+
+/* ─── Calendar ───────────────────────────────────────────── */
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.cal-nav { display: flex; align-items: center; gap: 12px; }
+.cal-nav-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  transition: all .2s;
+}
+.cal-nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+.cal-month-label { font-size: 16px; font-weight: 600; min-width: 120px; text-align: center; }
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.cal-weekday { text-align: center; font-size: 11px; color: var(--muted); padding: 4px; font-weight: 600; }
+
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+
+.cal-day {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--bg3);
+  border: 1px solid transparent;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: all .15s;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+.cal-day:hover { border-color: var(--accent); }
+.cal-day.empty { background: transparent; cursor: default; pointer-events: none; }
+.cal-day.other-month { color: var(--muted); opacity: .4; }
+.cal-day.today { border-color: var(--accent); color: var(--accent); }
+.cal-day.has-data {
+  background: linear-gradient(135deg, rgba(240,192,64,.15), rgba(224,123,57,.1));
+  border-color: rgba(240,192,64,.3);
+}
+.cal-day.selected { border-color: var(--accent); background: rgba(240,192,64,.2); }
+.cal-day-dot {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  position: absolute;
+  bottom: 5px;
+}
+.cal-day-hours {
+  font-size: 9px;
+  color: var(--accent3);
+  font-family: var(--mono);
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+}
+
+/* ─── Day Detail Panel ───────────────────────────────────── */
+.detail-panel {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  min-height: 200px;
+}
+.detail-empty { color: var(--muted); text-align: center; padding: 40px 0; font-size: 13px; }
+.detail-date-head { font-size: 18px; font-weight: 700; margin-bottom: 16px; color: var(--accent); }
+.detail-row { display: flex; gap: 20px; margin-bottom: 16px; }
+.detail-meta {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  flex: 1;
+  text-align: center;
+}
+.detail-meta-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.detail-meta-val { font-size: 20px; font-weight: 700; font-family: var(--mono); margin-top: 4px; }
+.detail-meta-val.hours { color: var(--accent3); }
+.detail-meta-val.revenue { color: var(--accent); }
+
+.detail-section { margin-bottom: 14px; }
+.detail-section-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+.detail-summary { font-size: 13px; line-height: 1.7; color: var(--text); }
+.task-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.task-item {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: 13px; padding: 6px 10px;
+  background: var(--bg2); border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.task-item::before { content: '▸'; color: var(--accent2); font-size: 10px; margin-top: 2px; flex-shrink: 0; }
+.detail-notes { font-size: 12px; color: var(--muted); font-style: italic; line-height: 1.6; }
+
+/* ─── Charts ─────────────────────────────────────────────── */
+.chart-wrap { position: relative; height: 220px; }
+
+/* ─── Upload Form ─────────────────────────────────────────── */
+.upload-form { max-width: 720px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1/-1; }
+.form-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.form-input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-size: 13px;
+  width: 100%;
+  transition: border-color .2s;
+}
+.form-input:focus { border-color: var(--accent); }
+textarea.form-input { resize: vertical; min-height: 90px; line-height: 1.6; }
+
+.tasks-editor { display: flex; flex-direction: column; gap: 8px; }
+.task-input-row { display: flex; gap: 8px; }
+.task-input-row .form-input { flex: 1; }
+.btn-add-task {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.btn-add-task:hover { border-color: var(--accent); background: rgba(240,192,64,.1); }
+
+.task-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.task-tag {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px 3px 12px;
+  font-size: 12px;
+}
+.task-tag-remove { color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; }
+.task-tag-remove:hover { color: #e05a5a; }
+
+.btn-submit {
+  background: var(--accent);
+  color: #0d0f14;
+  padding: 12px 28px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  transition: all .2s;
+  margin-top: 8px;
+}
+.btn-submit:hover { background: #f5d060; transform: translateY(-1px); }
+.btn-submit:active { transform: translateY(0); }
+
+.form-divider { height: 1px; background: var(--border); margin: 20px 0; grid-column: 1/-1; }
+
+.toast {
+  position: fixed;
+  bottom: 32px; right: 32px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent3);
+  border-radius: 8px;
+  padding: 14px 20px;
+  font-size: 13px;
+  z-index: 999;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all .3s cubic-bezier(.34,1.56,.64,1);
+  pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.error { border-left-color: #e05a5a; }
+
+/* ─── History List ───────────────────────────────────────── */
+.history-list { display: flex; flex-direction: column; gap: 10px; }
+.history-item {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  transition: border-color .2s;
+}
+.history-item:hover { border-color: var(--accent); }
+.history-date { font-family: var(--mono); font-size: 13px; color: var(--accent); min-width: 100px; }
+.history-meta { display: flex; gap: 16px; color: var(--muted); font-size: 12px; }
+.history-meta span { display: flex; align-items: center; gap: 4px; }
+.history-summary { flex: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-del {
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all .2s;
+}
+.history-del:hover { color: #e05a5a; background: rgba(224,90,90,.1); }
+
+/* ─── Heatmap ─────────────────────────────────────────────── */
+.heatmap-wrap { display: flex; flex-direction: column; gap: 3px; }
+.heatmap-row { display: flex; gap: 3px; align-items: center; }
+.heatmap-label { font-size: 10px; color: var(--muted); width: 28px; }
+.heatmap-cell {
+  width: 14px; height: 14px;
+  border-radius: 3px;
+  background: var(--bg3);
+  transition: all .15s;
+}
+.heatmap-cell:hover { transform: scale(1.3); }
+.heatmap-month-labels { display: flex; gap: 0; margin-left: 28px; margin-bottom: 2px; }
+.heatmap-month-label { font-size: 10px; color: var(--muted); }
+
+/* ─── Scrollbar ──────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ─── Responsive ─────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .stats-grid { grid-template-columns: repeat(2,1fr); }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>📊 工作汇报</h1>
+      <p>Daily Work Report</p>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <span class="nav-icon">🏠</span> 总览仪表盘
+      </div>
+      <div class="nav-item" onclick="showPage('calendar')">
+        <span class="nav-icon">📅</span> 日历视图
+      </div>
+      <div class="nav-item" onclick="showPage('upload')">
+        <span class="nav-icon">📝</span> 上传日报
+      </div>
+      <div class="nav-item" onclick="showPage('history')">
+        <span class="nav-icon">📋</span> 历史记录
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      每日工作汇报系统 v1.0
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="pageTitle">总览仪表盘</div>
+      <div class="topbar-date" id="todayLabel"></div>
+    </div>
+
+    <div class="content">
+
+      <!-- ── Dashboard ─────────────────────────────────── -->
+      <div id="page-dashboard" class="page active">
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-tile yellow">
+            <div class="stat-label">本月总工时</div>
+            <div class="stat-value" id="s-hours">—</div>
+            <div class="stat-sub">小时</div>
+          </div>
+          <div class="stat-tile orange">
+            <div class="stat-label">本月总营收</div>
+            <div class="stat-value" id="s-revenue">—</div>
+            <div class="stat-sub">元</div>
+          </div>
+          <div class="stat-tile green">
+            <div class="stat-label">本月工作天数</div>
+            <div class="stat-value" id="s-days">—</div>
+            <div class="stat-sub">天</div>
+          </div>
+          <div class="stat-tile blue">
+            <div class="stat-label">日均营收</div>
+            <div class="stat-value" id="s-avg">—</div>
+            <div class="stat-sub">元/天</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">每日工时（本月）</div>
+            <div class="chart-wrap"><canvas id="hoursChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-title">每日营收（本月）</div>
+            <div class="chart-wrap"><canvas id="revenueChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px">
+          <div class="card-title">年度营收趋势（按月）</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="monthlyChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">最近工作记录</div>
+          <div class="history-list" id="recentList"></div>
+        </div>
+      </div>
+
+      <!-- ── Calendar ───────────────────────────────────── -->
+      <div id="page-calendar" class="page">
+        <div class="grid-3">
+          <div class="card">
+            <div class="cal-header">
+              <div class="cal-nav">
+                <button class="cal-nav-btn" onclick="calNav(-1)">‹</button>
+                <span class="cal-month-label" id="calMonthLabel"></span>
+                <button class="cal-nav-btn" onclick="calNav(1)">›</button>
+              </div>
+              <button class="cal-nav-btn" onclick="calGoToday()">今天</button>
+            </div>
+            <div class="cal-weekdays">
+              <div class="cal-weekday">日</div><div class="cal-weekday">一</div>
+              <div class="cal-weekday">二</div><div class="cal-weekday">三</div>
+              <div class="cal-weekday">四</div><div class="cal-weekday">五</div>
+              <div class="cal-weekday">六</div>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" id="detailTitle">点击日历查看详情</div>
+            <div class="detail-panel" id="detailPanel">
+              <div class="detail-empty">← 选择左侧日期查看当日工作详情</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Upload ─────────────────────────────────────── -->
+      <div id="page-upload" class="page">
+        <div class="upload-form">
+          <div class="card">
+            <div class="card-title">📝 新增 / 编辑日报</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">日期 *</label>
+                <input type="date" class="form-input" id="f-date"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label">工作时长（小时）</label>
+                <input type="number" step="0.5" min="0" max="24" class="form-input" id="f-hours" placeholder="例：8.5"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label">当日营收（元）</label>
+                <input type="number" step="0.01" min="0" class="form-input" id="f-revenue" placeholder="例：3500"/>
+              </div>
+              <div class="form-group"></div>
+
+              <div class="form-group full">
+                <div class="form-divider"></div>
+              </div>
+
+              <div class="form-group full">
+                <label class="form-label">今日工作概要</label>
+                <textarea class="form-input" id="f-summary" placeholder="简述今日主要工作内容、完成情况…"></textarea>
+              </div>
+
+              <div class="form-group full">
+                <label class="form-label">任务清单</label>
+                <div class="tasks-editor">
+                  <div class="task-input-row">
+                    <input type="text" class="form-input" id="f-task-input" placeholder="输入任务项，回车或点击添加…"/>
+                    <button class="btn-add-task" onclick="addTask()">＋ 添加</button>
+                  </div>
+                  <div class="task-tags" id="taskTags"></div>
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <label class="form-label">备注 / 遇到的问题</label>
+                <textarea class="form-input" id="f-notes" placeholder="记录今日遇到的问题、明日计划、备注信息…" style="min-height:70px"></textarea>
+              </div>
+            </div>
+            <button class="btn-submit" onclick="submitReport()">✓ 提交日报</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── History ─────────────────────────────────────── -->
+      <div id="page-history" class="page">
+        <div class="card">
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span>所有历史记录</span>
+            <span id="historyCount" style="font-size:12px;color:var(--muted)"></span>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Config ─────────────────────────────────────────────────
+const API = '/api';
+
+// ─── State ──────────────────────────────────────────────────
+let currentPage = 'dashboard';
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth(); // 0-indexed
+let calData = {};          // date -> report
+let currentTasks = [];
+let charts = {};
+
+// ─── Init ────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  // today label
+  const now = new Date();
+  document.getElementById('todayLabel').textContent =
+    now.toLocaleDateString('zh-CN', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
+
+  // default upload date = today
+  document.getElementById('f-date').value = toDateStr(now);
+
+  // task input enter
+  document.getElementById('f-task-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addTask(); }
+  });
+
+  await loadDashboard();
+});
+
+// ─── Navigation ──────────────────────────────────────────────
+const pageTitles = {
+  dashboard: '总览仪表盘',
+  calendar:  '日历视图',
+  upload:    '上传日报',
+  history:   '历史记录'
+};
+
+async function showPage(p) {
+  currentPage = p;
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById(`page-${p}`).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(el => {
+    if (el.textContent.trim().includes(pageTitles[p].slice(0,2))) el.classList.add('active');
+  });
+  // re-match by onclick
+  document.querySelectorAll('.nav-item').forEach(el => {
+    if (el.getAttribute('onclick') === `showPage('${p}')`) el.classList.add('active');
+  });
+  document.getElementById('pageTitle').textContent = pageTitles[p];
+
+  if (p === 'dashboard') await loadDashboard();
+  if (p === 'calendar')  await loadCalendar();
+  if (p === 'history')   await loadHistory();
+}
+
+// ─── Dashboard ───────────────────────────────────────────────
+async function loadDashboard() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+
+  const [monthReports, stats, recent] = await Promise.all([
+    apiFetch(`/reports?year=${year}&month=${month}`),
+    apiFetch(`/stats?year=${year}`),
+    apiFetch('/recent')
+  ]);
+
+  // Stats tiles
+  const thisMonth = stats.monthly.find(m => parseInt(m.month) === month) || {};
+  document.getElementById('s-hours').textContent   = fmt1(thisMonth.total_hours || 0);
+  document.getElementById('s-revenue').textContent = fmtMoney(thisMonth.total_revenue || 0);
+  document.getElementById('s-days').textContent    = thisMonth.work_days || 0;
+  const avg = thisMonth.work_days ? (thisMonth.total_revenue / thisMonth.work_days) : 0;
+  document.getElementById('s-avg').textContent     = fmtMoney(avg);
+
+  // Daily charts (this month)
+  const sorted = [...monthReports].sort((a,b) => a.date.localeCompare(b.date));
+  const labels = sorted.map(r => r.date.slice(8)); // day
+  const hoursData   = sorted.map(r => r.work_hours);
+  const revenueData = sorted.map(r => r.revenue);
+
+  renderBar('hoursChart', labels, hoursData, 'var(--accent3)', '工时(h)');
+  renderBar('revenueChart', labels, revenueData, 'var(--accent)', '营收(¥)');
+
+  // Monthly trend
+  const mLabels = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  const mRevenue = mLabels.map((_, i) => {
+    const m = stats.monthly.find(x => parseInt(x.month) === i+1);
+    return m ? m.total_revenue : 0;
+  });
+  renderLine('monthlyChart', mLabels, mRevenue, 'var(--accent2)', '月营收(¥)');
+
+  // Recent
+  const el = document.getElementById('recentList');
+  el.innerHTML = recent.length ? recent.map(r => historyRow(r, true)).join('') : '<div style="color:var(--muted);padding:20px;text-align:center;font-size:13px">暂无记录</div>';
+}
+
+// ─── Calendar ────────────────────────────────────────────────
+async function loadCalendar() {
+  await fetchCalData();
+  renderCal();
+}
+
+async function fetchCalData() {
+  const reports = await apiFetch(`/reports?year=${calYear}&month=${calMonth+1}`);
+  calData = {};
+  reports.forEach(r => { calData[r.date] = r; });
+}
+
+function renderCal() {
+  const months = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+  document.getElementById('calMonthLabel').textContent = `${calYear}年 ${months[calMonth]}`;
+
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const today = toDateStr(new Date());
+
+  // empty cells
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-day empty';
+    grid.appendChild(el);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const report = calData[dateStr];
+    const el = document.createElement('div');
+    el.className = 'cal-day' + (dateStr === today ? ' today' : '') + (report ? ' has-data' : '');
+    el.innerHTML = `<span>${d}</span>`;
+    if (report) {
+      const dot = document.createElement('div');
+      dot.className = 'cal-day-dot';
+      el.appendChild(dot);
+      const hrs = document.createElement('div');
+      hrs.className = 'cal-day-hours';
+      hrs.textContent = report.work_hours + 'h';
+      el.appendChild(hrs);
+    }
+    el.onclick = () => selectDay(dateStr, el);
+    grid.appendChild(el);
+  }
+}
+
+function selectDay(dateStr, el) {
+  document.querySelectorAll('.cal-day').forEach(d => d.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('detailTitle').textContent = `${dateStr} 工作详情`;
+  const report = calData[dateStr];
+  const panel = document.getElementById('detailPanel');
+  if (!report) {
+    panel.innerHTML = `<div class="detail-empty">该日暂无记录<br><br><a style="color:var(--accent);cursor:pointer" onclick="goUpload('${dateStr}')">＋ 添加日报</a></div>`;
+  } else {
+    panel.innerHTML = `
+      <div class="detail-row">
+        <div class="detail-meta">
+          <div class="detail-meta-label">工作时长</div>
+          <div class="detail-meta-val hours">${report.work_hours}h</div>
+        </div>
+        <div class="detail-meta">
+          <div class="detail-meta-label">当日营收</div>
+          <div class="detail-meta-val revenue">¥${fmtMoney(report.revenue)}</div>
+        </div>
+      </div>
+      ${report.summary ? `<div class="detail-section">
+        <div class="detail-section-label">工作概要</div>
+        <div class="detail-summary">${escHtml(report.summary)}</div>
+      </div>` : ''}
+      ${report.tasks && report.tasks.length ? `<div class="detail-section">
+        <div class="detail-section-label">任务清单</div>
+        <ul class="task-list">${report.tasks.map(t=>`<li class="task-item">${escHtml(t)}</li>`).join('')}</ul>
+      </div>` : ''}
+      ${report.notes ? `<div class="detail-section">
+        <div class="detail-section-label">备注</div>
+        <div class="detail-notes">${escHtml(report.notes)}</div>
+      </div>` : ''}
+      <div style="margin-top:16px;display:flex;gap:8px">
+        <button class="cal-nav-btn" style="font-size:12px" onclick="goUploadEdit('${dateStr}')">✏️ 编辑</button>
+        <button class="cal-nav-btn" style="font-size:12px;color:#e05a5a" onclick="deleteReport('${dateStr}')">🗑 删除</button>
+      </div>
+    `;
+  }
+}
+
+async function calNav(dir) {
+  calMonth += dir;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  if (calMonth < 0)  { calMonth = 11; calYear--; }
+  await fetchCalData();
+  renderCal();
+}
+
+function calGoToday() {
+  calYear = new Date().getFullYear();
+  calMonth = new Date().getMonth();
+  fetchCalData().then(renderCal);
+}
+
+// ─── Upload ───────────────────────────────────────────────────
+function addTask() {
+  const inp = document.getElementById('f-task-input');
+  const val = inp.value.trim();
+  if (!val) return;
+  currentTasks.push(val);
+  inp.value = '';
+  renderTaskTags();
+}
+
+function removeTask(i) {
+  currentTasks.splice(i, 1);
+  renderTaskTags();
+}
+
+function renderTaskTags() {
+  const el = document.getElementById('taskTags');
+  el.innerHTML = currentTasks.map((t, i) =>
+    `<div class="task-tag">${escHtml(t)} <span class="task-tag-remove" onclick="removeTask(${i})">×</span></div>`
+  ).join('');
+}
+
+async function submitReport() {
+  const date    = document.getElementById('f-date').value;
+  const hours   = parseFloat(document.getElementById('f-hours').value) || 0;
+  const revenue = parseFloat(document.getElementById('f-revenue').value) || 0;
+  const summary = document.getElementById('f-summary').value.trim();
+  const notes   = document.getElementById('f-notes').value.trim();
+
+  if (!date) { toast('请选择日期', true); return; }
+
+  const body = { date, work_hours: hours, revenue, summary, tasks: currentTasks, notes };
+  const res = await fetch(`${API}/reports`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (res.ok) {
+    toast('✓ 日报提交成功！');
+    currentTasks = [];
+    renderTaskTags();
+    document.getElementById('f-summary').value = '';
+    document.getElementById('f-notes').value = '';
+    document.getElementById('f-hours').value = '';
+    document.getElementById('f-revenue').value = '';
+  } else {
+    toast(data.error || '提交失败', true);
+  }
+}
+
+function goUpload(date) {
+  document.getElementById('f-date').value = date;
+  showPage('upload');
+}
+
+async function goUploadEdit(date) {
+  const report = await apiFetch(`/reports/${date}`);
+  document.getElementById('f-date').value        = report.date;
+  document.getElementById('f-hours').value       = report.work_hours;
+  document.getElementById('f-revenue').value     = report.revenue;
+  document.getElementById('f-summary').value     = report.summary;
+  document.getElementById('f-notes').value       = report.notes;
+  currentTasks = report.tasks || [];
+  renderTaskTags();
+  showPage('upload');
+}
+
+async function deleteReport(date) {
+  if (!confirm(`确认删除 ${date} 的日报？`)) return;
+  await fetch(`${API}/reports/${date}`, { method: 'DELETE' });
+  toast('已删除');
+  await fetchCalData();
+  renderCal();
+  document.getElementById('detailPanel').innerHTML = '<div class="detail-empty">← 选择左侧日期查看当日工作详情</div>';
+}
+
+// ─── History ─────────────────────────────────────────────────
+async function loadHistory() {
+  const reports = await apiFetch('/reports');
+  document.getElementById('historyCount').textContent = `共 ${reports.length} 条记录`;
+  const el = document.getElementById('historyList');
+  el.innerHTML = reports.length
+    ? reports.map(r => historyRow(r, false)).join('')
+    : '<div style="color:var(--muted);padding:20px;text-align:center;font-size:13px">暂无记录</div>';
+}
+
+function historyRow(r, compact) {
+  return `<div class="history-item" onclick="goUploadEdit('${r.date}')">
+    <span class="history-date">${r.date}</span>
+    <div class="history-meta">
+      <span>⏱ ${r.work_hours}h</span>
+      <span>¥ ${fmtMoney(r.revenue)}</span>
+      ${r.tasks ? `<span>✓ ${(typeof r.tasks === 'string' ? JSON.parse(r.tasks) : r.tasks).length}项任务</span>` : ''}
+    </div>
+    <div class="history-summary">${escHtml(r.summary || '无概要')}</div>
+    ${!compact ? `<button class="history-del" onclick="event.stopPropagation();deleteFromHistory('${r.date}')">🗑</button>` : ''}
+  </div>`;
+}
+
+async function deleteFromHistory(date) {
+  if (!confirm(`确认删除 ${date} 的日报？`)) return;
+  await fetch(`${API}/reports/${date}`, { method: 'DELETE' });
+  toast('已删除');
+  await loadHistory();
+}
+
+// ─── Charts ───────────────────────────────────────────────────
+function renderBar(id, labels, data, color, label) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label,
+        data,
+        backgroundColor: color + '99',
+        borderColor: color,
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#ffffff08' }, ticks: { color: '#6b7280', font: { size: 10 } } },
+        y: { grid: { color: '#ffffff08' }, ticks: { color: '#6b7280', font: { size: 10 } }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderLine(id, labels, data, color, label) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label,
+        data,
+        borderColor: color,
+        backgroundColor: color + '22',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: color,
+        pointRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#ffffff08' }, ticks: { color: '#6b7280', font: { size: 10 } } },
+        y: { grid: { color: '#ffffff08' }, ticks: { color: '#6b7280', font: { size: 10 } }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+// ─── Utils ────────────────────────────────────────────────────
+async function apiFetch(path) {
+  try {
+    const res = await fetch(API + path);
+    return res.ok ? res.json() : {};
+  } catch { return {}; }
+}
+
+function toDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function fmt1(n) { return Math.round(n * 10) / 10; }
+function fmtMoney(n) {
+  if (n >= 10000) return (n/10000).toFixed(1) + '万';
+  return Math.round(n).toLocaleString();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+let toastTimer;
+function toast(msg, isErr) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isErr ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
