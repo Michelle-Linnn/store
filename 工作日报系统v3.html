@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>工作日报系统</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+/* ─── Variables ─────────────────────────────────────────── */
+:root{
+  --bg:#f6f4ef; --paper:#fff; --ink:#1c1814; --ink2:#4a4540; --ink3:#9a9390;
+  --rule:#e6e0d6; --gold:#c8922a; --gold-lt:#f8eed8; --gold-dk:#8a6018;
+  --teal:#2a7d6e; --teal-lt:#d6ede9; --coral:#c84a2a; --coral-lt:#f5ddd8;
+  --r:8px; --r2:14px;
+  --serif:'Noto Serif SC','Songti SC',Georgia,serif;
+  --mono:'JetBrains Mono','SF Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--serif);font-size:14px;line-height:1.8;min-height:100vh}
+button{cursor:pointer;border:none;outline:none;font-family:var(--serif)}
+input,textarea,select{font-family:var(--serif);outline:none;border:none;background:none}
+
+/* ─── Layout ─────────────────────────────────────────────── */
+.app{display:flex;min-height:100vh}
+.sidebar{width:230px;background:var(--ink);color:#f0ece3;position:fixed;top:0;left:0;bottom:0;display:flex;flex-direction:column;z-index:100}
+.sb-brand{padding:28px 22px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sb-sub{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.3);font-family:var(--mono);margin-bottom:6px}
+.sb-name{font-size:17px;font-weight:600;line-height:1.3}
+.sb-name em{color:var(--gold);font-style:normal}
+.sb-nav{flex:1;padding:12px 0}
+.nb{display:flex;align-items:center;gap:10px;padding:10px 22px;font-size:13px;color:rgba(255,255,255,.4);cursor:pointer;transition:all .18s;border:none;background:none;width:100%;text-align:left;border-left:3px solid transparent;font-family:var(--serif)}
+.nb:hover{color:rgba(255,255,255,.8);background:rgba(255,255,255,.05)}
+.nb.active{color:var(--gold);border-left-color:var(--gold);background:rgba(200,146,42,.09)}
+.nb-ic{font-size:14px;width:16px;text-align:center;flex-shrink:0}
+.sb-foot{padding:16px 22px;border-top:1px solid rgba(255,255,255,.08);font-size:11px;color:rgba(255,255,255,.22);font-family:var(--mono);white-space:pre-line;line-height:1.6}
+
+.main{margin-left:230px;flex:1;display:flex;flex-direction:column}
+.topbar{background:var(--paper);border-bottom:1px solid var(--rule);padding:13px 36px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;gap:12px}
+.topbar-left{display:flex;align-items:center;gap:14px}
+.topbar-title{font-size:15px;font-weight:600}
+.topbar-date{font-size:11px;color:var(--ink3);font-family:var(--mono)}
+.topbar-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+
+/* ─── Buttons ─────────────────────────────────────────────── */
+.btn{font-size:12px;padding:7px 14px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink2);transition:all .16s;cursor:pointer;font-family:var(--serif);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover{border-color:var(--ink3)}
+.btn-gold{background:var(--gold);color:#fff;border-color:var(--gold)}
+.btn-gold:hover{background:var(--gold-dk);border-color:var(--gold-dk)}
+.btn-teal{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn-teal:hover{background:#1e6057;border-color:#1e6057}
+.btn-sm{font-size:11px;padding:5px 11px;border-radius:5px;border:1px solid var(--rule);background:var(--bg);color:var(--ink2);transition:all .15s;cursor:pointer;font-family:var(--serif)}
+.btn-sm:hover{border-color:var(--gold);color:var(--gold)}
+.btn-sm.del:hover{border-color:var(--coral);color:var(--coral)}
+
+.content{padding:30px 36px;flex:1}
+.page{display:none}
+.page.active{display:block}
+
+/* ─── Cards ─────────────────────────────────────────────── */
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:var(--r2);padding:22px}
+.clabel{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);font-family:var(--mono);margin-bottom:14px}
+
+/* ─── Stats ─────────────────────────────────────────────── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:22px}
+.sc{background:var(--paper);border:1px solid var(--rule);border-radius:var(--r2);padding:16px 18px;position:relative;overflow:hidden}
+.sc::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px}
+.sc-gold::after{background:var(--gold)}.sc-teal::after{background:var(--teal)}.sc-coral::after{background:var(--coral)}.sc-ink::after{background:var(--ink)}
+.sc-lbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-family:var(--mono)}
+.sc-val{font-size:26px;font-weight:600;font-family:var(--mono);margin:5px 0 3px;line-height:1}
+.sc-gold .sc-val{color:var(--gold)}.sc-teal .sc-val{color:var(--teal)}.sc-coral .sc-val{color:var(--coral)}
+.sc-note{font-size:11px;color:var(--ink3)}
+
+/* ─── Charts ─────────────────────────────────────────────── */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.chart-box{position:relative;height:195px}
+
+/* ─── Calendar ───────────────────────────────────────────── */
+.cal-wrap{display:grid;grid-template-columns:1fr 350px;gap:18px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.cal-nbtn{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;transition:all .15s;font-family:var(--serif)}
+.cal-nbtn:hover{border-color:var(--gold);color:var(--gold)}
+.cal-mo{font-size:14px;font-weight:600}
+.cal-wds{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:4px}
+.cal-wd{text-align:center;font-size:10px;color:var(--ink3);padding:3px;font-family:var(--mono)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-d{aspect-ratio:1;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:12px;font-family:var(--mono);border:1px solid transparent;transition:all .14s;position:relative;color:var(--ink2)}
+.cal-d:hover{border-color:var(--gold)}
+.cal-d.empty{pointer-events:none}
+.cal-d.today{border-color:var(--ink);font-weight:600}
+.cal-d.has-data{background:var(--gold-lt);border-color:rgba(200,146,42,.35)}
+.cal-d.selected{background:var(--gold);color:#fff;border-color:var(--gold)}
+.cal-dot{width:4px;height:4px;border-radius:50%;background:var(--gold);position:absolute;bottom:4px}
+.cal-d.selected .cal-dot{background:rgba(255,255,255,.65)}
+.detail-card{background:var(--paper);border:1px solid var(--rule);border-radius:var(--r2);padding:20px;height:fit-content;position:sticky;top:68px}
+.det-empty{color:var(--ink3);text-align:center;padding:44px 0;font-size:13px;line-height:2.2}
+.det-date{font-size:17px;font-weight:600;margin-bottom:14px}
+.det-mets{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
+.det-m{background:var(--bg);border-radius:var(--r);padding:12px;text-align:center}
+.det-mlbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-family:var(--mono)}
+.det-mval{font-size:20px;font-weight:600;font-family:var(--mono);margin-top:3px}
+.det-mval.h{color:var(--teal)}.det-mval.r{color:var(--gold)}
+.det-slbl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-family:var(--mono);margin:0 0 5px}
+.det-txt{font-size:13px;line-height:1.8;color:var(--ink2);margin-bottom:13px}
+.tul{list-style:none;display:flex;flex-direction:column;gap:4px;margin-bottom:13px}
+.tli{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:6px 10px;background:var(--bg);border-radius:6px;border:1px solid var(--rule)}
+.tli::before{content:'▸';color:var(--gold);font-size:10px;margin-top:3px;flex-shrink:0}
+.det-note{font-size:12px;color:var(--ink3);font-style:italic;line-height:1.8}
+.det-btns{display:flex;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);flex-wrap:wrap}
+
+/* ─── Write Form ─────────────────────────────────────────── */
+.form-wrap{max-width:660px}
+.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:14px}
+.fg2 .fg{margin-bottom:0}
+.flbl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-family:var(--mono);font-weight:600}
+.finp{background:var(--bg);border:1px solid var(--rule);border-radius:var(--r);padding:9px 13px;color:var(--ink);font-size:13px;width:100%;transition:border-color .18s}
+.finp:focus{border-color:var(--gold)}
+textarea.finp{resize:vertical;min-height:80px;line-height:1.7}
+.tasks-ed{display:flex;flex-direction:column;gap:7px}
+.task-row{display:flex;gap:7px}
+.task-row .finp{flex:1}
+.btn-addtask{background:var(--bg);border:1px solid var(--rule);border-radius:var(--r);color:var(--gold);padding:8px 13px;font-size:12px;transition:all .16s;white-space:nowrap;cursor:pointer}
+.btn-addtask:hover{border-color:var(--gold);background:var(--gold-lt)}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.tag{display:flex;align-items:center;gap:5px;background:var(--bg);border:1px solid var(--rule);border-radius:20px;padding:2px 10px 2px 12px;font-size:12px}
+.tag-x{color:var(--ink3);cursor:pointer;font-size:15px;line-height:1}
+.tag-x:hover{color:var(--coral)}
+.divider{height:1px;background:var(--rule);margin:16px 0}
+
+/* ─── History ─────────────────────────────────────────────── */
+.hist-list{display:flex;flex-direction:column;gap:8px}
+.hi{background:var(--paper);border:1px solid var(--rule);border-radius:var(--r2);padding:14px 18px;display:flex;align-items:flex-start;gap:14px;transition:border-color .14s}
+.hi:hover{border-color:rgba(200,146,42,.5)}
+.hi-date{font-family:var(--mono);font-size:12px;color:var(--gold);min-width:90px;font-weight:500;padding-top:2px}
+.hi-body{flex:1;min-width:0}
+.hi-meta{display:flex;gap:14px;font-size:11px;color:var(--ink3);font-family:var(--mono);margin-bottom:3px}
+.hi-sum{font-size:13px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hi-acts{display:flex;gap:5px;flex-shrink:0}
+.btn-ic{background:transparent;border:1px solid var(--rule);border-radius:5px;padding:4px 8px;font-size:11px;cursor:pointer;transition:all .14s;color:var(--ink3)}
+.btn-ic:hover{border-color:var(--gold);color:var(--gold)}
+.btn-ic.del:hover{border-color:var(--coral);color:var(--coral)}
+
+/* ─── Data page ──────────────────────────────────────────── */
+.data-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.data-zone{background:var(--paper);border:2px dashed var(--rule);border-radius:var(--r2);padding:30px 24px;text-align:center;transition:border-color .18s}
+.data-zone:hover{border-color:var(--gold)}
+.dz-icon{font-size:28px;margin-bottom:10px}
+.dz-title{font-size:14px;font-weight:600;margin-bottom:6px}
+.dz-desc{font-size:12px;color:var(--ink3);line-height:1.7;margin-bottom:16px}
+.dz-btns{display:flex;flex-direction:column;gap:8px;align-items:center}
+
+/* ─── Toast ──────────────────────────────────────────────── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--ink);color:#f0ece3;border-radius:var(--r);padding:10px 18px;font-size:13px;opacity:0;transform:translateY(10px);transition:all .24s;pointer-events:none;z-index:9999;max-width:300px}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* ─── Hidden file input ──────────────────────────────────── */
+#fileInput{display:none}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--rule);border-radius:3px}
+
+/* ════════════════════════════════════════════════════════════
+   PRINT STYLES — PDF 导出用
+   ════════════════════════════════════════════════════════════ */
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+  body { background: #fff !important; font-family: 'Noto Serif SC', 'Songti SC', Georgia, serif; font-size: 12pt; line-height: 1.7; color: #1c1814; margin: 0; padding: 0; }
+
+  /* 隐藏所有界面元素 */
+  .app, .sidebar, .main, .topbar, .content, .page { all: unset; display: block; }
+  .sidebar, .topbar, .nb, .toast, #fileInput, .sb-foot,
+  .det-btns, .btn-ic, .hi-acts, .btn, .btn-sm, .btn-gold, .btn-teal,
+  .btn-addtask, .task-row, .tags { display: none !important; }
+
+  /* 显示打印容器 */
+  #printView { display: block !important; }
+  #mainApp   { display: none !important; }
+
+  @page { margin: 16mm 18mm; size: A4; }
+}
+
+/* 打印视图（屏幕隐藏，打印显示） */
+#printView { display: none; }
+#mainApp   { display: flex; min-height: 100vh; }
+
+/* ─── Print View Styles ──────────────────────────────────── */
+.pv-wrap { max-width: 100%; font-family: 'Noto Serif SC','Songti SC',Georgia,serif; color: #1c1814; }
+.pv-header { border-bottom: 2.5pt solid #1c1814; padding-bottom: 14pt; margin-bottom: 20pt; }
+.pv-header-top { display: flex; justify-content: space-between; align-items: flex-end; }
+.pv-subt { font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; color: #9a9390; font-family: 'JetBrains Mono',monospace; margin-bottom: 5pt; }
+.pv-title { font-size: 22pt; font-weight: 600; line-height: 1.2; }
+.pv-title em { color: #c8922a; font-style: normal; }
+.pv-meta { font-size: 8pt; color: #9a9390; font-family: 'JetBrains Mono',monospace; text-align: right; line-height: 1.8; }
+
+.pv-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 8pt; margin-bottom: 20pt; }
+.pv-sc { border: 1pt solid #e6e0d6; border-radius: 6pt; padding: 10pt 12pt; background: #fff; position: relative; overflow: hidden; }
+.pv-sc::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2.5pt; }
+.pv-sc.g::after { background: #c8922a; }
+.pv-sc.t::after { background: #2a7d6e; }
+.pv-sc.c::after { background: #c84a2a; }
+.pv-sc.k::after { background: #1c1814; }
+.pv-sc-lbl { font-size: 7pt; letter-spacing: .1em; text-transform: uppercase; color: #9a9390; font-family: 'JetBrains Mono',monospace; }
+.pv-sc-val { font-size: 20pt; font-weight: 600; font-family: 'JetBrains Mono',monospace; margin: 3pt 0 2pt; line-height: 1; }
+.pv-sc.g .pv-sc-val { color: #c8922a; }
+.pv-sc.t .pv-sc-val { color: #2a7d6e; }
+.pv-sc.c .pv-sc-val { color: #c84a2a; }
+.pv-sc-note { font-size: 8pt; color: #9a9390; }
+
+.pv-section-lbl { font-size: 8pt; letter-spacing: .16em; text-transform: uppercase; color: #9a9390; font-family: 'JetBrains Mono',monospace; border-bottom: 1pt solid #e6e0d6; padding-bottom: 5pt; margin-bottom: 12pt; }
+
+/* 每日报告卡片 */
+.pv-day { border: 1pt solid #e6e0d6; border-radius: 6pt; padding: 13pt 15pt; margin-bottom: 10pt; page-break-inside: avoid; background: #fff; }
+.pv-day-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 9pt; padding-bottom: 8pt; border-bottom: 1pt solid #f0ebe0; }
+.pv-day-date { font-size: 13pt; font-weight: 600; color: #c8922a; font-family: 'JetBrains Mono',monospace; }
+.pv-day-mets { display: flex; gap: 10pt; }
+.pv-badge { font-size: 8pt; font-family: 'JetBrains Mono',monospace; padding: 2pt 8pt; border-radius: 10pt; border: 1pt solid; }
+.pv-badge.h { color: #2a7d6e; border-color: #a8d8d0; background: #d6ede9; }
+.pv-badge.r { color: #8a6018; border-color: #e8d0a0; background: #f8eed8; }
+.pv-badge.tk { color: #4a4540; border-color: #e6e0d6; background: #f6f4ef; }
+.pv-day-sum { font-size: 10pt; color: #4a4540; margin-bottom: 7pt; line-height: 1.7; }
+.pv-day-tasks-lbl { font-size: 7.5pt; letter-spacing: .1em; text-transform: uppercase; color: #9a9390; font-family: 'JetBrains Mono',monospace; margin-bottom: 4pt; }
+.pv-day-tasks { list-style: none; display: flex; flex-direction: column; gap: 3pt; margin-bottom: 7pt; }
+.pv-day-tasks li { font-size: 9.5pt; color: #4a4540; padding: 4pt 8pt; background: #f6f4ef; border-radius: 3pt; border: 0.5pt solid #e6e0d6; }
+.pv-day-tasks li::before { content: '▸  '; color: #c8922a; font-size: 8pt; }
+.pv-day-note { font-size: 9pt; color: #9a9390; font-style: italic; }
+.pv-footer { margin-top: 24pt; padding-top: 10pt; border-top: 1pt solid #e6e0d6; font-size: 8pt; color: #9a9390; font-family: 'JetBrains Mono',monospace; display: flex; justify-content: space-between; }
+
+@media(max-width:900px){
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .chart-grid{grid-template-columns:1fr}
+  .cal-wrap{grid-template-columns:1fr}
+  .data-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     PRINT VIEW（打印/PDF时显示，平时隐藏）
+══════════════════════════════════════════════════════════ -->
+<div id="printView">
+  <div class="pv-wrap">
+    <div class="pv-header">
+      <div class="pv-header-top">
+        <div>
+          <div class="pv-subt">Work Report · 工作日报</div>
+          <div class="pv-title">每日工作<em>汇报</em></div>
+        </div>
+        <div class="pv-meta" id="pv-meta"></div>
+      </div>
+    </div>
+    <div class="pv-stats" id="pv-stats"></div>
+    <div class="pv-section-lbl" id="pv-sec-lbl"></div>
+    <div id="pv-days"></div>
+    <div class="pv-footer">
+      <span id="pv-foot-l"></span>
+      <span>每日工作汇报系统</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MAIN APP（正常使用界面）
+══════════════════════════════════════════════════════════ -->
+<div id="mainApp">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sb-brand">
+    <div class="sb-sub">Daily Report</div>
+    <div class="sb-name">每日工作<em>汇报</em></div>
+  </div>
+  <nav class="sb-nav">
+    <button class="nb active" onclick="showPage('dashboard',this)"><span class="nb-ic">◈</span>总览仪表盘</button>
+    <button class="nb" onclick="showPage('calendar',this)"><span class="nb-ic">◷</span>日历视图</button>
+    <button class="nb" onclick="showPage('write',this)"><span class="nb-ic">✦</span>填写日报</button>
+    <button class="nb" onclick="showPage('history',this)"><span class="nb-ic">≡</span>历史记录</button>
+    <button class="nb" onclick="showPage('data',this)"><span class="nb-ic">⇅</span>数据管理</button>
+  </nav>
+  <div class="sb-foot" id="sbFoot"></div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title" id="pageTitle">总览仪表盘</div>
+      <div class="topbar-date" id="todayLbl"></div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" onclick="showPage('write', document.querySelectorAll(\'.nb\')[2])">✦ 填写今日日报</button>
+      <button class="btn btn-teal" onclick="triggerPdfToday()">↓ 导出今日PDF</button>
+      <button class="btn btn-gold" onclick="triggerPdfAll()">↓ 导出全部PDF</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div id="page-dashboard" class="page active">
+      <div class="stats-grid">
+        <div class="sc sc-gold"><div class="sc-lbl">本月工时</div><div class="sc-val" id="s-h">—</div><div class="sc-note">小时</div></div>
+        <div class="sc sc-teal"><div class="sc-lbl">本月营收</div><div class="sc-val" id="s-r">—</div><div class="sc-note">元</div></div>
+        <div class="sc sc-coral"><div class="sc-lbl">工作天数</div><div class="sc-val" id="s-d">—</div><div class="sc-note">天（本月）</div></div>
+        <div class="sc sc-ink"><div class="sc-lbl">日均营收</div><div class="sc-val" id="s-a">—</div><div class="sc-note">元 / 天</div></div>
+      </div>
+      <div class="chart-grid">
+        <div class="card"><div class="clabel">每日工时（本月）</div><div class="chart-box"><canvas id="ch-h"></canvas></div></div>
+        <div class="card"><div class="clabel">每日营收（本月）</div><div class="chart-box"><canvas id="ch-r"></canvas></div></div>
+      </div>
+      <div class="card" style="margin-bottom:18px"><div class="clabel">年度月营收趋势</div><div class="chart-box" style="height:170px"><canvas id="ch-m"></canvas></div></div>
+      <div class="card"><div class="clabel">最近记录</div><div class="hist-list" id="recentList"></div></div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div id="page-calendar" class="page">
+      <div class="cal-wrap">
+        <div class="card">
+          <div class="cal-head">
+            <button class="cal-nbtn" onclick="calNav(-1)">‹ 上月</button>
+            <span class="cal-mo" id="calLbl"></span>
+            <button class="cal-nbtn" onclick="calNav(1)">下月 ›</button>
+          </div>
+          <div class="cal-wds"><div class="cal-wd">日</div><div class="cal-wd">一</div><div class="cal-wd">二</div><div class="cal-wd">三</div><div class="cal-wd">四</div><div class="cal-wd">五</div><div class="cal-wd">六</div></div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+        <div class="detail-card">
+          <div id="detContent"><div class="det-empty">← 点击左侧日期<br>查看当天详情</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WRITE -->
+    <div id="page-write" class="page">
+      <div class="form-wrap">
+        <div class="card">
+          <div class="clabel" id="formTitle">新增日报</div>
+          <div class="fg2">
+            <div class="fg"><label class="flbl">日期 *</label><input type="date" class="finp" id="f-date"/></div>
+            <div class="fg"></div>
+          </div>
+          <div class="fg2">
+            <div class="fg"><label class="flbl">工作时长（小时）</label><input type="number" step="0.5" min="0" max="24" class="finp" id="f-h" placeholder="如：8.5"/></div>
+            <div class="fg"><label class="flbl">当日营收（元）</label><input type="number" step="1" min="0" class="finp" id="f-r" placeholder="如：3500"/></div>
+          </div>
+          <div class="divider"></div>
+          <div class="fg"><label class="flbl">工作概要</label><textarea class="finp" id="f-sum" placeholder="简述今日主要工作内容…"></textarea></div>
+          <div class="fg">
+            <label class="flbl">任务清单</label>
+            <div class="tasks-ed">
+              <div class="task-row"><input type="text" class="finp" id="f-task" placeholder="输入任务项，回车添加…"/><button class="btn-addtask" onclick="addTask()">＋ 添加</button></div>
+              <div class="tags" id="taskTags"></div>
+            </div>
+          </div>
+          <div class="fg"><label class="flbl">备注 / 问题</label><textarea class="finp" id="f-note" placeholder="遇到的问题、明日计划…" style="min-height:64px"></textarea></div>
+          <div style="display:flex;gap:9px;align-items:center;margin-top:4px;flex-wrap:wrap">
+            <button class="btn btn-gold" onclick="submitReport()">✓ 保存日报</button>
+            <button class="btn-sm" onclick="clearForm()">清空</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="page-history" class="page">
+      <div class="card">
+        <div class="clabel" style="display:flex;justify-content:space-between;align-items:center">
+          <span>全部历史记录</span><span id="histCnt" style="font-size:11px;color:var(--ink3)"></span>
+        </div>
+        <div class="hist-list" id="histList"></div>
+      </div>
+    </div>
+
+    <!-- DATA MANAGEMENT -->
+    <div id="page-data" class="page">
+      <div class="data-grid">
+
+        <!-- 导出数据 -->
+        <div class="data-zone">
+          <div class="dz-icon">📦</div>
+          <div class="dz-title">导出数据备份</div>
+          <div class="dz-desc">把所有日报数据导出为 JSON 文件，<br>换电脑或清除浏览器后可以重新导入，<br>数据不会丢失。</div>
+          <div class="dz-btns">
+            <button class="btn btn-gold" onclick="exportJSON()">↓ 导出 JSON 备份</button>
+          </div>
+        </div>
+
+        <!-- 导入数据 -->
+        <div class="data-zone">
+          <div class="dz-icon">📂</div>
+          <div class="dz-title">导入数据备份</div>
+          <div class="dz-desc">选择之前导出的 JSON 文件，<br>数据会合并到当前记录中<br>（相同日期会覆盖）。</div>
+          <div class="dz-btns">
+            <button class="btn btn-teal" onclick="document.getElementById('fileInput').click()">↑ 选择 JSON 文件导入</button>
+          </div>
+        </div>
+
+        <!-- 导出PDF -->
+        <div class="data-zone">
+          <div class="dz-icon">📄</div>
+          <div class="dz-title">导出今日日报 PDF</div>
+          <div class="dz-desc">生成今天的日报 PDF，<br>样式和你看到的一样，<br>可以直接发给老板。</div>
+          <div class="dz-btns">
+            <button class="btn btn-gold" onclick="triggerPdfToday()">↓ 导出今日 PDF</button>
+          </div>
+        </div>
+
+        <!-- 导出全部PDF -->
+        <div class="data-zone">
+          <div class="dz-icon">📋</div>
+          <div class="dz-title">导出全部记录 PDF</div>
+          <div class="dz-desc">导出所有日报记录为一份完整的 PDF，<br>包含月度统计数据，<br>适合月末汇报。</div>
+          <div class="dz-btns">
+            <button class="btn btn-teal" onclick="triggerPdfAll()">↓ 导出全部 PDF</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 数据预览 -->
+      <div class="card">
+        <div class="clabel" style="display:flex;justify-content:space-between;align-items:center">
+          <span>当前数据预览</span>
+          <button class="btn-sm del" onclick="if(confirm('确认清空所有数据？此操作不可恢复！')){clearAll()}">清空所有数据</button>
+        </div>
+        <div class="hist-list" id="dataPreview"></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+</div>
+
+<input type="file" id="fileInput" accept=".json" onchange="importJSON(event)"/>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   DATA LAYER
+══════════════════════════════════════════════════════════ */
+const KEY='work_reports_v1';
+function loadAll(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}}
+function saveAll(a){localStorage.setItem(KEY,JSON.stringify(a))}
+function byDate(d){return loadAll().find(r=>r.date===d)||null}
+function upsert(rep){const a=loadAll(),i=a.findIndex(r=>r.date===rep.date);if(i>=0)a[i]=rep;else a.push(rep);saveAll(a)}
+function remove(d){saveAll(loadAll().filter(r=>r.date!==d))}
+function clearAll(){saveAll([]);refreshFoot();initDataPage();toast('已清空所有数据')}
+
+/* ══════════════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════════════ */
+let calY=new Date().getFullYear(),calM=new Date().getMonth(),tasks=[],editDate=null,charts={};
+const MOS=['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+const PT={dashboard:'总览仪表盘',calendar:'日历视图',write:'填写日报',history:'历史记录',data:'数据管理'};
+
+/* ══════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',()=>{
+  const now=new Date();
+  document.getElementById('todayLbl').textContent=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+  document.getElementById('f-date').value=ds(now);
+  document.getElementById('f-task').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTask()}});
+  refreshFoot();
+  initDash();
+});
+function refreshFoot(){
+  const a=loadAll().sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('sbFoot').textContent=a.length?`共 ${a.length} 条记录\n最近：${a[0].date}`:'暂无数据';
+}
+
+/* ══════════════════════════════════════════════════════════
+   NAV
+══════════════════════════════════════════════════════════ */
+function showPage(p,btn){
+  document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.nb').forEach(e=>e.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  if(btn)btn.classList.add('active');
+  document.getElementById('pageTitle').textContent=PT[p];
+  if(p==='dashboard')initDash();
+  if(p==='calendar')initCal();
+  if(p==='history')initHist();
+  if(p==='data')initDataPage();
+}
+
+/* ══════════════════════════════════════════════════════════
+   DASHBOARD
+══════════════════════════════════════════════════════════ */
+function initDash(){
+  const now=new Date(),cy=now.getFullYear(),cm=now.getMonth()+1;
+  const mo=loadAll().filter(r=>{const[y,m]=r.date.split('-').map(Number);return y===cy&&m===cm}).sort((a,b)=>a.date.localeCompare(b.date));
+  const tH=mo.reduce((s,r)=>s+(r.hours||0),0),tR=mo.reduce((s,r)=>s+(r.revenue||0),0),days=mo.length,avg=days?Math.round(tR/days):0;
+  document.getElementById('s-h').textContent=f1(tH);
+  document.getElementById('s-r').textContent=fm(tR);
+  document.getElementById('s-d').textContent=days;
+  document.getElementById('s-a').textContent=fm(avg);
+  bar('ch-h',mo.map(r=>r.date.slice(8)+'日'),mo.map(r=>r.hours),'#2a7d6e','工时');
+  bar('ch-r',mo.map(r=>r.date.slice(8)+'日'),mo.map(r=>r.revenue),'#c8922a','营收');
+  line('ch-m',MOS,Array.from({length:12},(_,i)=>loadAll().filter(r=>{const[y,m]=r.date.split('-').map(Number);return y===cy&&m===i+1}).reduce((s,r)=>s+(r.revenue||0),0)),'#c84a2a','月营收');
+  const recent=loadAll().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+  document.getElementById('recentList').innerHTML=recent.length?recent.map(r=>hiRow(r,false)).join(''):'<div style="color:var(--ink3);padding:20px;text-align:center;font-size:13px">暂无记录</div>';
+}
+
+/* ══════════════════════════════════════════════════════════
+   CALENDAR
+══════════════════════════════════════════════════════════ */
+function initCal(){renderCal()}
+function renderCal(){
+  document.getElementById('calLbl').textContent=`${calY}年 ${MOS[calM]}`;
+  const grid=document.getElementById('calGrid');grid.innerHTML='';
+  const fd=new Date(calY,calM,1).getDay(),dim=new Date(calY,calM+1,0).getDate(),td=ds(new Date());
+  const dm={};loadAll().forEach(r=>dm[r.date]=r);
+  for(let i=0;i<fd;i++){const e=document.createElement('div');e.className='cal-d empty';grid.appendChild(e)}
+  for(let d=1;d<=dim;d++){
+    const dstr=`${calY}-${pad(calM+1)}-${pad(d)}`,has=!!dm[dstr];
+    const e=document.createElement('div');
+    e.className='cal-d'+(dstr===td?' today':'')+(has?' has-data':'');
+    e.textContent=d;
+    if(has){const dot=document.createElement('div');dot.className='cal-dot';e.appendChild(dot)}
+    e.onclick=()=>selDay(dstr,e,dm[dstr]);
+    grid.appendChild(e);
+  }
+}
+function selDay(dstr,el,rep){
+  document.querySelectorAll('.cal-d').forEach(d=>d.classList.remove('selected'));
+  el.classList.add('selected');
+  const p=document.getElementById('detContent');
+  if(!rep){p.innerHTML=`<div class="det-empty">${dstr}<br><br>暂无记录<br><a style="color:var(--gold);cursor:pointer" onclick="goWrite('${dstr}')">＋ 填写日报</a></div>`;return}
+  p.innerHTML=`
+    <div class="det-date">${rep.date}</div>
+    <div class="det-mets">
+      <div class="det-m"><div class="det-mlbl">工时</div><div class="det-mval h">${rep.hours}h</div></div>
+      <div class="det-m"><div class="det-mlbl">营收</div><div class="det-mval r">¥${fm(rep.revenue)}</div></div>
+    </div>
+    ${rep.summary?`<div class="det-slbl">工作概要</div><div class="det-txt">${esc(rep.summary)}</div>`:''}
+    ${rep.tasks?.length?`<div class="det-slbl">任务清单</div><ul class="tul">${rep.tasks.map(t=>`<li class="tli">${esc(t)}</li>`).join('')}</ul>`:''}
+    ${rep.notes?`<div class="det-slbl">备注</div><div class="det-note">${esc(rep.notes)}</div>`:''}
+    <div class="det-btns">
+      <button class="btn-sm" onclick="goWriteEdit('${rep.date}')">✏️ 编辑</button>
+      <button class="btn-sm" onclick="printOneDay('${rep.date}')">📄 导出PDF</button>
+      <button class="btn-sm del" onclick="delRep('${rep.date}')">🗑 删除</button>
+    </div>`;
+}
+function calNav(d){calM+=d;if(calM>11){calM=0;calY++}if(calM<0){calM=11;calY--}renderCal();document.getElementById('detContent').innerHTML='<div class="det-empty">← 点击左侧日期<br>查看当天详情</div>'}
+function delRep(date){if(!confirm(`确认删除 ${date} 的日报？`))return;remove(date);refreshFoot();renderCal();document.getElementById('detContent').innerHTML='<div class="det-empty">← 点击左侧日期<br>查看当天详情</div>';toast('已删除')}
+
+/* ══════════════════════════════════════════════════════════
+   WRITE FORM
+══════════════════════════════════════════════════════════ */
+function addTask(){const v=document.getElementById('f-task').value.trim();if(!v)return;tasks.push(v);document.getElementById('f-task').value='';renderTags()}
+function removeTask(i){tasks.splice(i,1);renderTags()}
+function renderTags(){document.getElementById('taskTags').innerHTML=tasks.map((t,i)=>`<div class="tag">${esc(t)}<span class="tag-x" onclick="removeTask(${i})">×</span></div>`).join('')}
+function clearForm(){editDate=null;tasks=[];renderTags();document.getElementById('f-date').value=ds(new Date());['f-h','f-r','f-sum','f-note'].forEach(id=>document.getElementById(id).value='');document.getElementById('formTitle').textContent='新增日报'}
+function goWrite(date){clearForm();document.getElementById('f-date').value=date;showPage('write',document.querySelectorAll('.nb')[2])}
+function goWriteEdit(date){
+  const rep=byDate(date);if(!rep)return;
+  clearForm();editDate=date;
+  document.getElementById('f-date').value=rep.date;
+  document.getElementById('f-h').value=rep.hours;
+  document.getElementById('f-r').value=rep.revenue;
+  document.getElementById('f-sum').value=rep.summary||'';
+  document.getElementById('f-note').value=rep.notes||'';
+  tasks=[...(rep.tasks||[])];renderTags();
+  document.getElementById('formTitle').textContent='编辑日报 — '+date;
+  showPage('write',document.querySelectorAll('.nb')[2]);
+}
+function submitReport(){
+  const date=document.getElementById('f-date').value;
+  if(!date){toast('请选择日期',true);return}
+  upsert({date,hours:parseFloat(document.getElementById('f-h').value)||0,revenue:parseFloat(document.getElementById('f-r').value)||0,summary:document.getElementById('f-sum').value.trim(),tasks:[...tasks],notes:document.getElementById('f-note').value.trim(),updated:new Date().toISOString()});
+  refreshFoot();clearForm();toast('✓ 日报已保存');
+}
+
+/* ══════════════════════════════════════════════════════════
+   HISTORY
+══════════════════════════════════════════════════════════ */
+function initHist(){
+  const all=loadAll().sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('histCnt').textContent=`共 ${all.length} 条`;
+  document.getElementById('histList').innerHTML=all.length?all.map(r=>hiRow(r,true)).join(''):'<div style="color:var(--ink3);padding:20px;text-align:center;font-size:13px">暂无记录</div>';
+}
+function hiRow(r,showDel){
+  return`<div class="hi">
+    <div class="hi-date">${r.date}</div>
+    <div class="hi-body">
+      <div class="hi-meta"><span>⏱ ${r.hours}h</span><span>¥ ${fm(r.revenue)}</span>${r.tasks?.length?`<span>✓ ${r.tasks.length}项</span>`:''}</div>
+      <div class="hi-sum">${esc(r.summary||'无概要')}</div>
+    </div>
+    <div class="hi-acts">
+      <button class="btn-ic" onclick="goWriteEdit('${r.date}')">✏️</button>
+      <button class="btn-ic" onclick="printOneDay('${r.date}')">📄</button>
+      ${showDel?`<button class="btn-ic del" onclick="delFromHist('${r.date}')">🗑</button>`:''}
+    </div>
+  </div>`;
+}
+function delFromHist(date){if(!confirm(`确认删除 ${date}？`))return;remove(date);refreshFoot();initHist();toast('已删除')}
+
+/* ══════════════════════════════════════════════════════════
+   DATA PAGE
+══════════════════════════════════════════════════════════ */
+function initDataPage(){
+  const all=loadAll().sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('dataPreview').innerHTML=all.length?all.map(r=>hiRow(r,false)).join(''):'<div style="color:var(--ink3);padding:20px;text-align:center;font-size:13px">暂无数据</div>';
+}
+
+/* ══════════════════════════════════════════════════════════
+   JSON 导出 / 导入
+══════════════════════════════════════════════════════════ */
+function exportJSON(){
+  const all=loadAll();
+  if(!all.length){toast('暂无数据',true);return}
+  const now=new Date();
+  const blob=new Blob([JSON.stringify({version:1,exported:now.toISOString(),count:all.length,data:all},null,2)],{type:'application/json;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`工作日报备份_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}.json`;
+  a.click();URL.revokeObjectURL(a.href);
+  toast(`✓ 已导出 ${all.length} 条记录`);
+}
+function importJSON(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const obj=JSON.parse(ev.target.result);
+      const arr=Array.isArray(obj)?obj:(obj.data||[]);
+      if(!arr.length){toast('文件中没有数据',true);return}
+      let count=0;
+      arr.forEach(r=>{if(r.date){upsert(r);count++}});
+      refreshFoot();initDataPage();toast(`✓ 导入成功，共 ${count} 条记录`);
+    }catch{toast('文件格式错误，请选择正确的 JSON 备份文件',true)}
+    e.target.value='';
+  };
+  reader.readAsText(file,'utf-8');
+}
+
+/* ══════════════════════════════════════════════════════════
+   PDF 打印导出
+══════════════════════════════════════════════════════════ */
+function buildPrintView(records, title){
+  const now=new Date();
+  const cy=now.getFullYear(),cm=now.getMonth()+1;
+
+  // 统计（用传入的records里当月的数据）
+  const mo=records.filter(r=>{const[y,m]=r.date.split('-').map(Number);return y===cy&&m===cm});
+  const tH=mo.reduce((s,r)=>s+(r.hours||0),0);
+  const tR=mo.reduce((s,r)=>s+(r.revenue||0),0);
+  const days=mo.length,avg=days?Math.round(tR/days):0;
+
+  document.getElementById('pv-meta').innerHTML=
+    `导出时间：${now.toLocaleDateString('zh-CN')}<br>
+     共 ${records.length} 条记录`;
+
+  document.getElementById('pv-stats').innerHTML=`
+    <div class="pv-sc g"><div class="pv-sc-lbl">本月工时</div><div class="pv-sc-val">${f1(tH)}</div><div class="pv-sc-note">小时</div></div>
+    <div class="pv-sc t"><div class="pv-sc-lbl">本月营收</div><div class="pv-sc-val">${fm(tR)}</div><div class="pv-sc-note">元</div></div>
+    <div class="pv-sc c"><div class="pv-sc-lbl">工作天数</div><div class="pv-sc-val">${days}</div><div class="pv-sc-note">天（本月）</div></div>
+    <div class="pv-sc k"><div class="pv-sc-lbl">日均营收</div><div class="pv-sc-val">${fm(avg)}</div><div class="pv-sc-note">元 / 天</div></div>`;
+
+  document.getElementById('pv-sec-lbl').textContent=title;
+
+  document.getElementById('pv-days').innerHTML=records.map(r=>`
+    <div class="pv-day">
+      <div class="pv-day-header">
+        <div class="pv-day-date">${r.date}</div>
+        <div class="pv-day-mets">
+          <span class="pv-badge h">⏱ ${r.hours}h</span>
+          <span class="pv-badge r">¥${fm(r.revenue)}</span>
+          ${r.tasks?.length?`<span class="pv-badge tk">✓ ${r.tasks.length}项任务</span>`:''}
+        </div>
+      </div>
+      ${r.summary?`<div class="pv-day-sum">${esc(r.summary)}</div>`:''}
+      ${r.tasks?.length?`<div class="pv-day-tasks-lbl">任务清单</div><ul class="pv-day-tasks">${r.tasks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+      ${r.notes?`<div class="pv-day-note">${esc(r.notes)}</div>`:''}
+    </div>`).join('');
+
+  document.getElementById('pv-foot-l').textContent=`导出时间：${now.toLocaleString('zh-CN')}`;
+}
+
+function triggerPdfToday(){
+  const todayStr=ds(new Date());
+  const rep=byDate(todayStr);
+  if(!rep){toast('今日暂无日报，请先填写',true);return}
+  buildPrintView([rep],'今日工作记录');
+  setTimeout(()=>window.print(),100);
+}
+
+function triggerPdfAll(){
+  const all=loadAll().sort((a,b)=>b.date.localeCompare(a.date));
+  if(!all.length){toast('暂无数据可导出',true);return}
+  buildPrintView(all,'全部工作记录（最新在前）');
+  setTimeout(()=>window.print(),100);
+}
+
+function printOneDay(date){
+  const rep=byDate(date);if(!rep)return;
+  buildPrintView([rep],`${date} 工作记录`);
+  setTimeout(()=>window.print(),100);
+}
+
+/* ══════════════════════════════════════════════════════════
+   CHARTS
+══════════════════════════════════════════════════════════ */
+const CO={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#e6e0d6'},ticks:{color:'#9a9390',font:{size:10,family:'JetBrains Mono'}}},y:{grid:{color:'#e6e0d6'},ticks:{color:'#9a9390',font:{size:10,family:'JetBrains Mono'}},beginAtZero:true}}};
+function bar(id,labels,data,color,label){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id).getContext('2d'),{type:'bar',data:{labels,datasets:[{label,data,backgroundColor:color+'33',borderColor:color,borderWidth:1.5,borderRadius:4}]},options:CO})}
+function line(id,labels,data,color,label){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id).getContext('2d'),{type:'line',data:{labels,datasets:[{label,data,borderColor:color,backgroundColor:color+'22',fill:true,tension:0.4,pointBackgroundColor:color,pointRadius:3}]},options:CO})}
+
+/* ══════════════════════════════════════════════════════════
+   UTILS
+══════════════════════════════════════════════════════════ */
+function ds(d){return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+function pad(n){return String(n).padStart(2,'0')}
+function f1(n){return Math.round(n*10)/10}
+function fm(n){return n>=10000?(n/10000).toFixed(1)+'万':Math.round(n).toLocaleString()}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+let _tt;
+function toast(msg,err){const e=document.getElementById('toast');e.textContent=msg;e.className='toast show'+(err?' err':'');clearTimeout(_tt);_tt=setTimeout(()=>e.classList.remove('show'),3200)}
+</script>
+</body>
+</html>
